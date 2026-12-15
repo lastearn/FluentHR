@@ -32,7 +32,7 @@ const illustration=`<svg class="art" viewBox="0 0 470 290" fill="none" aria-hidd
 <g transform="translate(335 198) rotate(12)" filter="url(#sh)"><circle cy="5" r="48" fill="#11151d"/><circle r="48" fill="url(#k)" stroke="#717a82" stroke-width="2"/><path stroke="#bdfa87" d="M-25 -5V5M-15 -13V13M-5 -23V23M5 -12V12M15 -17V17M25 -5V5" stroke-width="6" stroke-linecap="round"/></g>
 <g fill="#c6ff9a"><use href="#star" transform="translate(96 83) scale(1.2)"/><use href="#star" transform="translate(401 144) scale(.7)"/><circle cx="65" cy="213" r="5"/></g><g fill="#b5a2ff"><use href="#star" transform="translate(131 236) scale(.8)"/><circle cx="396" cy="66" r="6"/></g></svg>
 `;
-const config={url:"https://lyatourznzvgjmwjoyyg.supabase.co",key:"sb_publishable_nd2r29m8KPaZBX7OEpwxiA_zv1fKQZB",google:false};
+const config={url:"https://lyatourznzvgjmwjoyyg.supabase.co",key:"sb_publishable_nd2r29m8KPaZBX7OEpwxiA_zv1fKQZB",google:true};
 const $=s=>document.querySelector(s),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim(),shuffle=a=>a.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
 const paths=[
 'M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z',
@@ -155,16 +155,16 @@ let client,queue=Promise.resolve();
 function login(){
  if(user)return popup('<h3>'+esc(user.email)+'</h3><p>'+(admin?'Администратор · ':'')+'Прогресс сохраняется в профиле.</p>'+B('Выйти','logout()'))
  if(!client)return popup('<h2>Подключение к аккаунту</h2><p>Проверь интернет и повтори вход через несколько секунд. Тренировки доступны и без входа.</p>')
- popup('<h2>Вход в FluentHR</h2><p>После входа прогресс сохранится в облаке. Администратор увидит почту, дату и сводные результаты.</p>'+(config.google?B('Войти через Google','googleLogin()','primary'):'<p>Пока доступен вход по почте владельца проекта. Вход через Google подключается отдельно.</p>')+'<form class="stack" onsubmit="event.preventDefault();emailLogin(this)"><input aria-label="Электронная почта" type="email" name="address" required autocomplete="email" placeholder="name@example.com"><button class="primary">Получить ссылку для входа</button><p role="status" id="mailstatus">Открой письмо в том же браузере, где запрашиваешь вход.</p></form>')
+ popup('<h2>Вход в FluentHR</h2><p>После входа прогресс сохранится в облаке. Администратор увидит почту, дату и сводные результаты.</p><a style="color:var(--green);display:block" href="./privacy.html" target="_blank" rel="noopener">Как используются данные</a>'+(config.google?B('Войти через Google','googleLogin()','primary'):'<p>Пока доступен вход по почте владельца проекта. Вход через Google подключается отдельно.</p>')+'<details><summary>Вход по почте для владельца</summary><form class="stack" onsubmit="event.preventDefault();emailLogin(this)"><input aria-label="Электронная почта" type="email" name="address" required autocomplete="email" placeholder="name@example.com"><button class="primary">Получить ссылку для входа</button><p role="status" id="mailstatus">Открой письмо в том же браузере, где запрашиваешь вход.</p></form></details>')
 }
-function googleLogin(){client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}})}
+function googleLogin(){client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,scopes:'openid email profile'}})}
 async function emailLogin(form){
  let out=form.querySelector('p'),btn=form.querySelector('button');btn.disabled=true;out.innerText='Запрашиваю ссылку…'
  try{const {error}=await client.auth.signInWithOtp({email:form.elements.address.value.trim(),options:{emailRedirectTo:location.origin+location.pathname}})
  if(error)throw error;out.innerText='Проверь почту и папку «Спам». Открой ссылку в этом же браузере.'}
  catch(e){btn.disabled=false;out.innerText=e.status===429?'Слишком много попыток. Попробуй позже.':'Письмо отправить не удалось. На этом этапе почтовый вход доступен только участникам проекта Supabase.'}
 }
-async function logout(){await queue;await client.auth.signOut();location.reload()}
+async function logout(){await queue;await client.auth.signOut({scope:'local'});location.reload()}
 function summary(){return {known:known(),attempts:db.attempts,correct:db.correct,topics:Object.keys(db.oral).length,dialogs:db.dialogs,last:db.tests.at(-1)?.points??null}}
 function sync(){let data={id:user.id,progress:structuredClone(db),summary:summary(),updated:new Date().toISOString()};queue=queue.then(async()=>{let {error}=await client.from('learners').upsert(data);if(error)throw error}).catch(()=>toast('Не удалось сохранить в облаке. Локальная копия сохранена.'))}
 async function init(){load();route(0);if(!config.url||!config.key)return;try{let {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');client=createClient(config.url,config.key,{auth:{flowType:'pkce'}});let {data}=await client.auth.getUser();if(!data.user)return;user=data.user;load();route(page);let {data:row,error}=await client.from('learners').select('progress').eq('id',user.id).maybeSingle();if(error)throw error;if(row&&(row.progress.updated||0)>=(db.updated||0)){db=row.progress;localStorage.setItem('fhr-'+user.id,JSON.stringify(db))}else if(!row&&!db.updated){let guest=localStorage.getItem('fhr-guest');if(guest&&confirm('Перенести гостевой прогресс в аккаунт?'))db=JSON.parse(guest);save()}else sync();admin=(await client.rpc('is_admin')).data===true;route(page)}catch{toast('Облачное подключение недоступно. Проверь конфигурацию.');load();route(page)}}
