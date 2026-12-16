@@ -263,7 +263,7 @@ function drawL(){
  let done=10-L.todo.length;
  const box=h=>V(top+'<section class="panel studyL"><div class="between"><strong class="green">'+stepsL[stage]+' · '+Math.min(done+1,10)+' / 10</strong>'+(stage===0||stage===2?soundBtn():'<small>'+lessonPct(L)+'% урока</small>')+'</div>'+bar(done*10)+'<p class="tipL">'+guideL[stage]+'</p>'+h+'</section>');
  if(stage===0){
- box('<div class="headL"><div><h2 lang="en">'+enL(i)+'</h2><h3>'+capL(shortL(i))+(shortL(i).toLowerCase()===W[i][1].toLowerCase()?'':'<small style="display:block;margin-top:5px">'+capL(W[i][1])+'</small>')+'</h3></div>'+audioL(i)+'</div><div class="explainL"><small>Значение и употребление</small><div>'+infoL[i].note+'</div></div>'+exampleL(i)+'<div class="between actions">'+audioL(i,true)+B((L.todo.length===1?'К сопоставлению':'Дальше')+I(8),'nextCardL()','primary','id="lnext"')+'</div>');
+ box('<div class="headL"><div><h2 lang="en">'+enL(i)+'</h2><h3>'+capL(shortL(i))+(shortL(i).toLowerCase()===W[i][1].toLowerCase()?'':'<small style="display:block;margin-top:5px">'+capL(W[i][1])+'</small>')+'</h3></div>'+audioL(i)+'</div><div class="explainL"><small>Значение и употребление</small><div>'+infoL[i].note+'</div></div>'+exampleL(i)+'<div class="between actions">'+audioL(i,true)+'<div class="row">'+(done>0?B('← Назад','backCardL()','','id="lback"'):'')+B((L.todo.length===1?'К сопоставлению':'Дальше')+I(8),'nextCardL()','primary','id="lnext"')+'</div></div>');
  if(soundL)speak(enL(i));return
  }
  if(stage===1){
@@ -282,6 +282,8 @@ function drawL(){
  box('<div id="controlsL"><div class="center"><small>'+(ru?'English → Русский':'Русский → English')+'</small><h2 class="promptL">'+capL(ru?enL(i):ruL(i))+'</h2>'+(stage===3?'<div class="hintL">'+hint+'</div><small>'+target.replace(/[^a-zа-яёé]/gi,'').length+' букв, без пробелов и дефисов</small>':'')+'</div><form class="actions" onsubmit="event.preventDefault();writeL()"><input autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="inputL" aria-label="Перевод" placeholder="'+(ru?'Введи перевод на русском':'Напиши по-английски')+'"><button class="primary">Проверить</button></form>'+B('Не помню','rateL('+i+',false)','plain')+'</div><div id="feedL" role="status"></div>');$('#inputL').focus({preventScroll:true})
 }
 function nextCardL(){if(L.stage!==0)return;L.todo.shift();advanceL()}
+function backCardL(){if(L?.stage!==0)return;const done=10-L.todo.length;if(done<=0)return;L.todo.unshift(cls[unitL][done-1]);save();drawL()}
+document.addEventListener('keydown',e=>{if(page!==2||L?.stage!==0||!$('#lnext')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft'){e.preventDefault();backCardL()}else if(e.key==='ArrowRight'){e.preventDefault();nextCardL()}});
 function advanceL(){
  if(!L.todo.length){L.stage++;L.turn=0;L.todo=L.stage<5?shuffle(cls[unitL]):[];window.scrollTo(0,0)}
  save();drawL()
