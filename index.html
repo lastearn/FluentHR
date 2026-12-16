@@ -103,7 +103,7 @@ function grade(j){if(answered)return;let i=deck[pos],w=W[i],s=$('#ans')?.value||
 let topic=0,qi=0,answers=[],recordURL='',examining=false;
 function oral(){V('<div class="panel stack"><h2>Подготовка к монологу</h2><p>2 курс · 3 семестр. Вопросы составлены по официальным темам. Сначала дай развёрнутый ответ, затем ответь на два уточнения.</p>'+B('Случайная тема '+I(8),'openTopic(Math.floor(Math.random()*10))','primary')+'<section>'+topics(10)+'</section></div>')}
 function openTopic(i){route(3);topic=i;qi=0;answers=[];examining=false;question()}
-function question(){stop();let t=T[topic],q=examining?F[49]:t[qi+1];V(`<div class="panel stack"><div class="between"><b>${examining?'Часть 1 · монолог · 50 баллов':t[0]+' · '+(qi+1)+' / 3'}</b>${go('Выйти',page,'plain')}</div><h2 lang="en" id="question">${q}</h2>${examining?'<ol>'+F.slice(51,55).map(x=>'<li>'+x+'</li>').join('')+'</ol>':'<p>'+esc(source.f1[topic+10])+'</p>'}<div class="actions">${B(I(11)+' Вопрос','speak(questionText())')}${micB('dictate()')}${B('Записать аудио','recordAudio()','','id="rec"')}</div><small>«Говорить» переводит речь в текст. Аудиозапись служит для самопроверки. Для разбора нужен текст ответа. При выборе «Разбор с ИИ» вопрос и ответ отправляются в Google Gemini.</small><div id="audio"></div><textarea id="speech" placeholder="Ответь по-английски голосом или напечатай ответ…"></textarea><div class="actions">${B('Проверить ответ','review()','primary')}${user&&config.tutor?B('Разбор с ИИ','evaluateAI(this)'):''}</div><div id="feedback"></div><div id="aifeedback"></div><details><summary>Пример ответа и опорные слова</summary><p style="margin:12px 0">${examining?model:t[4]}</p>${B(I(11)+' Пример','speak(examining?model:T[topic][4])')}<p>${examining?'costs · compensation · pay gap · termination':t[5].split(',').join(' · ')}</p></details></div>`)}
+function question(){stop();let t=T[topic],q=examining?F[49]:t[qi+1];V(`<div class="panel stack"><div class="between"><b>${examining?'Часть 1 · монолог · 50 баллов':t[0]+' · '+(qi+1)+' / 3'}</b>${go('Выйти',page,'plain')}</div><h2 lang="en" id="question">${q}</h2>${examining?'<ol>'+F.slice(51,55).map(x=>'<li>'+x+'</li>').join('')+'</ol>':'<p>'+esc(source.f1[topic+10])+'</p>'}<div class="actions">${B(I(11)+' Вопрос','speak(questionText())')}${micB('dictate()')}${B('Записать аудио','recordAudio()','','id="rec"')}</div><small>«Говорить» переводит речь в текст. Аудиозапись служит для самопроверки. Для разбора нужен текст ответа. При выборе «Разбор с ИИ» вопрос и ответ отправляются в Google Gemini.</small><div id="audio"></div><textarea id="speech" placeholder="Ответь по-английски голосом или напечатай ответ…"></textarea><div class="actions">${B('Проверить ответ','review()','primary')}${user&&config.tutor?B('Разбор с ИИ','evaluateAI(this)'):''}${B('Разбор на устройстве','localReview(this)')}</div>${localBox()}<div id="feedback"></div><div id="aifeedback"></div><details><summary>Пример ответа и опорные слова</summary><p style="margin:12px 0">${examining?model:t[4]}</p>${B(I(11)+' Пример','speak(examining?model:T[topic][4])')}<p>${examining?'costs · compensation · pay gap · termination':t[5].split(',').join(' · ')}</p></details></div>`)}
 const model='Good morning. As we reorganize, we need to review our compensation program. Its purpose is to attract and retain qualified employees. Our total costs include wages, bonuses, benefits and employer contributions. CEOs often earn more because their decisions affect the entire company. However, a large pay gap may damage trust. I recommend clear salary bands and a review of executive bonuses. Before terminating employment, we should consider reassignment, check contracts and explain notice and severance pay to affected staff.';
 function questionText(){return $('#question').innerText+(examining?' '+F.slice(51,55).join('. '):'')}
 function dictate(){let a=$('#speech'),prefix=a.value;mic(s=>a.value=(prefix+' '+s).trim(),true)}
@@ -125,8 +125,8 @@ const roles=[
 ['Реорганизация','Директор','We need to reduce costs. How would you change our compensation program?','What alternatives to layoffs can you suggest?','How would you explain a redundancy to an employee?','What should our severance package include?','costs,compensation,redundancy,severance,pay'],
 ['Инклюзия','Консультант','What is the biggest inclusion challenge in your workplace?','How could we reduce bias during interviews?','How would you support a new employee?','How will you measure the results?','workplace,inclusion,interviewer,support,employee']];
 let hands=false,role=0,historyChat=[],turn=0,online=false,busy=false;
-function chat(){hands=false;stop();sessionID++;turn=0;busy=false;historyChat=[{role:'assistant',content:roles[role][2]}];V(`<div class="split"><div class="panel center bot stack"><canvas width="720" height="560" aria-label="Алекс, трёхмерный робот"></canvas><h2>Алекс · ${roles[role][1]}</h2><p>${online?'ИИ-диалог':'Сценарная тренировка · 4 реплики'}</p><select aria-label="Сценарий" onchange="role=+this.value;chat()">${opts(roles.map(x=>x[0]))}</select><div>${B(online?'Перейти к сценарию':'Включить ИИ','toggleAI(this)','plain')}<p id="aistate" style="font-size:14px" role="status">${online?'До 30 запросов в сутки · Gemini':'Проверяю подключение…'}</p></div></div><div class="panel stack"><h3>${roles[role][0]}</h3><div class="chat"></div><div id="reply"><div class="actions">${B(I(14)+' Голосовой диалог','handsFree()','','id="live"')}<small id="livestate" role="status"></small></div><textarea id="speech" placeholder="Напиши или произнеси ответ на английском"></textarea><div class="actions">${micB('dictate()')}${B('Отправить '+I(8),'sendChat()','primary','id="send"')}</div></div><div class="between">${B(I(11)+' Повторить','repeatLine()','plain')}${B('Заново','chat()','plain')}</div><div id="terms"></div></div></div><p style="margin-top:15px">Распознавание речи может использовать сервис браузера. В режиме ИИ до 12 последних реплик отправляются в Google Gemini. Используй вымышленные данные.</p>`);$('.bot select').value=role;messages();robot();if(!online)aiStatus()}
-const aiErrors={login:'Войди через Google, чтобы использовать ИИ.',restricted:'ИИ доступен администратору и пользователям из его списка.',missing_key:'ИИ пока не активирован. Администратору нужно добавить ключ GEMINI_API_KEY в Supabase.',daily:'Лимит 30 запросов в сутки исчерпан. Продолжи по сценарию.',billing:'Проверь лимиты Gemini API в AI Studio.',rate:admin?'Gemini вернул 429: исчерпан бесплатный лимит запросов. Подожди минуту или до завтра.':'ИИ временно перегружен. Попробуй через минуту.',key:'Gemini отклонил ключ. Проверь секрет GEMINI_API_KEY.',denied:'У ключа нет доступа к модели Gemini. Проверь ключ в AI Studio.',long:'Сократи сообщение или начни новый диалог.',provider:'Модель не ответила. Проверь доступность модели.',unavailable:'Не удалось связаться с сервером ИИ. Сценарии остаются доступны.'}
+function chat(){hands=false;stop();sessionID++;turn=0;busy=false;historyChat=[{role:'assistant',content:roles[role][2]}];V(`<div class="split"><div class="panel center bot stack"><canvas width="720" height="560" aria-label="Алекс, трёхмерный робот"></canvas><h2>Алекс · ${roles[role][1]}</h2><p>${online?'ИИ-диалог':'Сценарная тренировка · 4 реплики'}</p><select aria-label="Сценарий" onchange="role=+this.value;chat()">${opts(roles.map(x=>x[0]))}</select><div>${B(online?'Перейти к сценарию':'Включить Gemini','toggleAI(this)','plain')}<p id="aistate" style="font-size:14px" role="status">${online?(online==='device'?localMode:'До 30 запросов в сутки · Gemini'):'Проверяю подключение…'}</p></div>${localBox()}</div><div class="panel stack"><h3>${roles[role][0]}</h3><div class="chat"></div><div id="reply"><div class="actions">${B(I(14)+' Голосовой диалог','handsFree()','','id="live"')}<small id="livestate" role="status"></small></div><textarea id="speech" placeholder="Напиши или произнеси ответ на английском"></textarea><div class="actions">${micB('dictate()')}${B('Отправить '+I(8),'sendChat()','primary','id="send"')}</div></div><div class="between">${B(I(11)+' Повторить','repeatLine()','plain')}${B('Заново','chat()','plain')}</div><div id="terms"></div></div></div><p style="margin-top:15px">Распознавание речи может использовать сервис браузера. В облачном режиме до 12 последних реплик отправляются в Google Gemini. Используй вымышленные данные.</p>`);$('.bot select').value=role;messages();robot();if(!online)aiStatus()}
+const aiErrors={edgeBusy:'Модель занята. Подожди завершения ответа.',generation:'Модель не смогла ответить. Попробуй более короткую реплику.',stopped:'Локальный запрос остановлен.',download:'Не удалось запустить локальную модель.',login:'Войди через Google, чтобы использовать ИИ.',restricted:'ИИ доступен администратору и пользователям из его списка.',missing_key:'ИИ пока не активирован. Администратору нужно добавить ключ GEMINI_API_KEY в Supabase.',daily:'Лимит 30 запросов в сутки исчерпан. Продолжи по сценарию.',billing:'Проверь лимиты Gemini API в AI Studio.',rate:admin?'Gemini вернул 429: исчерпан бесплатный лимит запросов. Подожди минуту или до завтра.':'ИИ временно перегружен. Попробуй через минуту.',key:'Gemini отклонил ключ. Проверь секрет GEMINI_API_KEY.',denied:'У ключа нет доступа к модели Gemini. Проверь ключ в AI Studio.',long:'Сократи сообщение или начни новый диалог.',provider:'Модель не ответила. Проверь доступность модели.',unavailable:'Не удалось связаться с сервером ИИ. Сценарии остаются доступны.'}
 async function tutor(body){
  if(!client)throw Error('unavailable')
  const {data,error}=await client.functions.invoke('tutor',{body})
@@ -137,7 +137,7 @@ function errorAI(e){return aiErrors[e.message]||aiErrors.unavailable}
 async function aiStatus(){
  const el=$('#aistate');if(!el)return
  try{if(!client){el.innerText='Войди через Google для доступа к ИИ.';return}
- const {code}=await tutor({status:true});el.innerText=aiErrors[code]||(user?'Проверь доступ кнопкой «Включить ИИ».':'Для ИИ войди через Google.')}
+ const {code}=await tutor({status:true});el.innerText=aiErrors[code]||(user?'Проверь доступ кнопкой «Включить Gemini».':'Для ИИ войди через Google.')}
  catch(e){el.innerText=errorAI(e)}
 }
 async function toggleAI(b){
@@ -157,7 +157,7 @@ function handsFree(){
 function repeatLine(){
  let id=sessionID
  if(hands)liveState('🔊 Алекс говорит…')
- speak(historyChat.filter(x=>x.role==='assistant').at(-1).content,hands?()=>listen(id,0):null)
+ ;(online==='device'?browserSay:speak)(historyChat.filter(x=>x.role==='assistant').at(-1).content,hands?()=>listen(id,0):null)
 }
 function listen(id,tries){
  if(!hands||id!==sessionID||page!==4||!$('#speech'))return
@@ -222,7 +222,7 @@ async function logout(){await queue;await client.auth.signOut({scope:'local'});l
 function summary(){return {known:known(),attempts:db.attempts,correct:db.correct,topics:Object.keys(db.oral).length,dialogs:db.dialogs,last:db.tests.at(-1)?.points??null}}
 function sync(){let data={id:user.id,progress:structuredClone(db),summary:summary(),updated:new Date().toISOString()};queue=queue.then(async()=>{let {error}=await client.from('learners').upsert(data);if(error)throw error}).catch(()=>toast('Не удалось сохранить в облаке. Локальная копия сохранена.'))}
 async function init(){load();route(0);if(!config.url||!config.key)return;try{let {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');client=createClient(config.url,config.key,{auth:{flowType:'pkce'}});let {data}=await client.auth.getUser();if(!data.user)return;let resumeClass=()=>page===2&&!!$(".studyL");let guestActive=resumeClass();user=data.user;load();if(guestActive){V('<section class="panel">Синхронизирую урок…</section>');resumeClass=()=>page===2&&!$("#freestyle")}let {data:row,error}=await client.from('learners').select('progress').eq('id',user.id).maybeSingle();if(error)throw error;if(row&&(row.progress.updated||0)>=(db.updated||0)){db=row.progress;localStorage.setItem('fhr-'+user.id,JSON.stringify(db))}else if(!row&&!db.updated){let guest=localStorage.getItem('fhr-guest');if(guest&&confirm('Перенести гостевой прогресс в аккаунт?'))db=JSON.parse(guest);save()}else sync();admin=(await client.rpc('is_admin')).data===true;let active=resumeClass();route(page);if(active)startLearn(unitL)}catch{toast('Облако недоступно. Прогресс хранится на устройстве.');if(user){let active=page===2&&!!$('.studyL');load();route(page);if(active)startLearn(unitL)}}}
-async function ai(body){const data=await tutor(body);if(!data?.text)throw Error('unavailable');return data.text}
+async function ai(body){if(online==='device'&&body.messages)return localTalk(body);const data=await tutor(body);if(!data?.text)throw Error('unavailable');return data.text}
 async function evaluateAI(b){let s=$('#speech').value.trim(),el=$('#aifeedback');if(!s)return toast('Добавь ответ');b.disabled=true;el.innerText='Проверяю…';try{el.innerText=await ai({question:questionText(),answer:s})}catch(e){el.innerText=errorAI(e)}b.disabled=false}
 async function manage(){V('<div class="panel stack"><h2>Мой профиль</h2><p>'+(user?esc(user.email):'Гость · данные хранятся на устройстве')+'</p>'+B('Скачать мой прогресс','backup()')+'<h2>Администрирование</h2><div id="admin">'+(admin?'Загрузка…':'<p>Статистика учеников доступна только назначенному администратору после подтверждения почты.</p>')+'</div></div>');if(!admin)return;let {data,error}=await client.rpc('group_report');if(page!==7)return;$('#admin').innerHTML=error?'Доступ закрыт':data.map(({email,stats,seen})=>'<div class="panel"><b>'+esc(email)+'</b><p>'+esc(new Date(seen).toLocaleString('ru-RU'))+'</p><p>Слова · '+Number(stats.known)+' / 110 · Темы · '+Number(stats.topics)+' / 10 · Верно · '+Number(stats.correct)+' из '+Number(stats.attempts)+' · Диалоги · '+Number(stats.dialogs)+' · Тест · '+(stats.last==null?'—':Number(stats.last)+'/10')+'</p></div>').join('')}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='FluentHR.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
@@ -336,6 +336,47 @@ function rateL(i,ok,typed='',voice=false){
  $('#lnext').focus({preventScroll:true})
 }
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.repeat&&!$('dialog').open&&$('#lnext')&&e.target===document.body){e.preventDefault();$('#lnext').click()}});
+
+let edgeModel=null,localMode='',workingLocal=false,localChoice='',localError='';
+function localBox(){
+return '<details class="panel" style="padding:13px;text-align:left;margin-top:12px"><summary>Локальный ИИ · бесплатно</summary><p style="font-size:14px;margin:10px 0">Модель загружается в браузер. Текст обрабатывается на устройстве. Для голосовых функций браузер может использовать сеть. Ответы могут содержать ошибки.</p><div class="actions">'+B('Процессор · ≈ 370 МБ','loadEdge(1)')+B('WebGPU · ≈ 1 ГБ','loadEdge(2)')+'</div><p id="edgeStatus" role="status" style="font-size:14px;overflow-wrap:anywhere">'+esc(localError||localMode||'Выбери модель для загрузки')+'</p>'+B('Остановить и выгрузить','dropEdge()','plain')+'</details>'
+}
+function localMsg(t){localError=t;if($('#edgeStatus'))$('#edgeStatus').textContent=t}
+function dropEdge(){
+ if(edgeModel){edgeModel.terminate();edgeModel=null}
+ if(cancelEdge)cancelEdge()
+ localMode=localChoice='';workingLocal=false;localMsg('Остановлено');
+ if(online==='device'){online=false;if(page===4)chat()}
+}
+let cancelEdge;
+function runEdge(d){return new Promise((resolve,reject)=>{
+ if(workingLocal||!edgeModel)return reject(Error('edgeBusy'));workingLocal=true;
+ const finish=(err,x)=>{clearTimeout(timer);workingLocal=false;cancelEdge=null;err?reject(Error(err)):resolve(x)};
+ cancelEdge=()=>finish('stopped');
+ const timer=setTimeout(()=>dropEdge(),d.load?900000:180000);
+ edgeModel.onmessage=({data:x})=>{if(x.progress){localMsg(x.progress);return}finish(x.error,x.text||x.ready)};
+ edgeModel.onerror=()=>finish('download');
+ edgeModel.postMessage(d)
+})}
+async function loadEdge(n){
+ const mode=n===2?'gpu':'cpu',label=n===2?'Qwen 2.5 · WebGPU':'SmolLM2 · CPU';
+ if(workingLocal||busy)return toast('Дождись завершения текущего запроса');
+ if(mode==='gpu'&&!navigator.gpu)return localMsg('WebGPU недоступен. Выбери процессор.');
+ if(localChoice!==mode||!localMode){
+ if(!confirm('Загрузить '+label+' в браузер? Первый запуск потребует примерно '+(n===2?'1 ГБ':'370 МБ')+' трафика.'))return;
+ dropEdge();if($('#edgeStatus'))$('#edgeStatus').closest('details').open=true;localMsg('Запускаю '+label+'…');
+ try{edgeModel=new Worker('./local-tutor.js',{type:'module'});await runEdge({load:mode});localChoice=mode;localMode=label;localMsg('Готово · '+label)}
+ catch(e){if(e.message==='stopped')return;dropEdge();return localMsg(e.message==='gpu'?'WebGPU недоступен. Выбери процессор.':'Модель не загрузилась. Проверь доступ к Hugging Face и свободную память.')}
+ }
+ if(page===4){online='device';chat()}else toast('Модель готова к локальному разбору')
+}
+async function localTalk(body){
+ if(!localMode)throw Error('edgeMissing')
+ let review=!!body.question,system=review?'You are an English tutor. Give brief feedback on this HR exam answer in simple English. Point out one mistake if present, give a corrected sentence, then ask a follow-up question.':'You are Alex, a '+['recruiter interviewing a candidate','manager negotiating a job offer','worker discussing unequal pay','director planning reorganization','consultant discussing inclusion'][role]+'. Respond to the learner in two short sentences, ending with one relevant question. Speak English. Use terms such as '+body.terms+'.';
+ const input=review?[{role:'user',content:'Question: '+body.question.slice(0,600)+' Answer: '+body.answer.slice(0,1600)}]:[{role:'user',content:'Let us role-play an HR meeting in English.'},...body.messages.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,450)}))];
+ return runEdge({messages:[{role:'system',content:system},...input],tokens:review?160:85})
+}
+async function localReview(b){let s=$('#speech').value.trim(),el=$('#aifeedback');if(!s)return toast('Добавь ответ');if(!localMode)return toast('Раскрой «Локальный ИИ» и выбери модель');b.disabled=true;el.innerText='Проверяю на устройстве…';try{el.innerText=await localTalk({question:questionText(),answer:s})}catch(e){el.innerText=errorAI(e)}finally{b.disabled=false}}
 
 init();
 
