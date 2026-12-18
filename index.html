@@ -76,7 +76,7 @@ function speak(t,done){const txt=sayClean(t);if(!txt)return;stopVoice();const k=
  if(typeof client!=='undefined'&&client&&txt.length<=700&&!/[а-яё]/i.test(txt))return serverSay(txt,k,done);
  browserSay(txt,done)}
 async function serverSay(txt,k,done){const id=VOICE_ID;try{let url=VCACHE.get(k);if(!url){const d=await tutor({tts:txt});if(d?.code!=='ok'||!d.text)throw Error('tts');url=URL.createObjectURL(new Blob([Uint8Array.from(atob(d.text),c=>c.charCodeAt(0))],{type:'audio/wav'}));VCACHE.set(k,url)}if(id!==VOICE_ID)return;const a=new Audio(url);CUR_AUDIO=a;a.onended=()=>{if(CUR_AUDIO===a)CUR_AUDIO=null;if(done)done()};a.onerror=()=>{if(CUR_AUDIO===a)CUR_AUDIO=null;if(id===VOICE_ID)browserSay(txt,done)};await a.play()}catch(e){if(id===VOICE_ID)browserSay(txt,done)}}
-function browserSay(t,done){if(!window.speechSynthesis)return toast('Озвучка недоступна в этом браузере');speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);BEST_VOICE=BEST_VOICE||pickVoice();if(BEST_VOICE)u.voice=BEST_VOICE;u.lang=BEST_VOICE?BEST_VOICE.lang:'en-GB';u.rate=.92;if(done)u.onend=done;u.onerror=e=>{if(done)hands=false;if(!['canceled','interrupted'].includes(e.error))toast('Проверь английский голос в настройках устройства')};speechSynthesis.speak(u)}
+function browserSay(t,done,voiceId=''){if(!window.speechSynthesis)return toast('Озвучка недоступна в этом браузере');speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);BEST_VOICE=BEST_VOICE||pickVoice();const v=(voiceId&&speechSynthesis.getVoices().find(v=>v.voiceURI===voiceId&&/^en/i.test(v.lang)))||BEST_VOICE;if(v)u.voice=v;u.lang=v?v.lang:'en-US';u.rate=.92;if(done)u.onend=done;u.onerror=e=>{if(done)hands=false;if(!['canceled','interrupted'].includes(e.error))toast('Проверь английский голос в настройках устройства')};speechSynthesis.speak(u)}
 function mic(fn,continuous=false){if(recognizer){recognizer.stop();return}let R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return toast('Здесь нет распознавания речи. Введи ответ текстом.');stopVoice();let r=recognizer=new R();r.lang='en-US';r.continuous=continuous;r.onresult=e=>fn(Array.from(e.results).map(x=>x[0].transcript).join(' '));r.onerror=e=>toast('Микрофон недоступен или речь не распознана. Можно ответить текстом.');let b=$('#mic'),label=b.innerHTML;r.onend=()=>{if(recognizer===r)recognizer=null;b.innerHTML=label};try{r.start();b.innerHTML='■ Остановить'}catch{recognizer=null;toast('Проверь доступ к микрофону')}}
 const micB=fn=>B(I(3)+' Говорить',fn,'','id="mic"'),opts=a=>a.map((t,i)=>'<option value="'+i+'">'+t+'</option>').join(''),sets=['Все 110','Список · 100','Дополнительно · 10','Избранное','Ошибки','Ещё учу','Подбор персонала','Оплата и льготы','Увольнение','Условия работы'];
 const packs=[[5,6,7,8,12,13,46,48,49,50,51,52,67,75,77,78,84,88,97,101],[2,16,17,30,36,44,61,66,72,73,86,99,102,103,104,105,106,107,108,110],[25,26,27,28,39,43,47,56,76,81,85,94,95,96,105],[14,18,20,29,32,33,34,41,42,57,60,64,87,89,92,93,100,109]];
@@ -166,6 +166,7 @@ function recruiterReply(s){
  if(/^(bye|goodbye|thank you,? goodbye|that.s all)\b/.test(t))return 'It was a pleasure speaking with you. Good luck with your next interview!';
  if(role!==0)return ask(/pay|salary|money/.test(t)?'Let’s explore the financial side.':'Let’s put that into practice.',...roles[role].slice(3,6),'How could we put your idea into practice?','Who should be involved in that decision?');
  if(/remember|what (?:did i|have i)|how (?:many|long).*(?:i work|my experience)/.test(t))return [job&&'You mentioned a position as '+(/^[aeiouh]/i.test(job)?'an ':'a ')+job+'.',duration&&'You mentioned '+duration+'.',skill&&'We talked about '+skill+'.'].filter(Boolean).join(' ')||'We haven’t covered that yet. Could you tell me a bit more?';
+ if(/first (?:day|week|month|assignment)|my tasks|what would i do/.test(t))return 'You’d start by shadowing a recruiter, then review applications together. Have you screened CVs before?';
  if(/salary|pay\b|compensation|earn\b|wage|how much/.test(t)&&/\?|what|how much|tell me/.test(t))return 'For this practice interview, the range is £28,000 to £32,000 a year, plus a performance bonus. How does that compare with your expectations?';
  if(/remote|hybrid|from home|schedule|hours/.test(t))return ask('Our team works from home twice a week, with core hours from ten to four.','Would that schedule work for you?','How do you keep colleagues informed when working remotely?');
  if(/benefits|holiday|vacation/.test(t))return 'We offer paid leave, a training budget and flexible hours. Which benefit matters most to you?';
@@ -183,6 +184,7 @@ function recruiterReply(s){
 }
 let voiceRun=0;
 function chatMode(){
+ voiceChoices();
  const label=$('#modeChat');if(label)label.textContent=online==='device'?localMode:online==='native'?'ИИ браузера · English':online?'Gemini · English':'Тренировка без ИИ · без ограничения реплик';
  const b=$('#aiToggle');if(b)b.textContent=online?'Перейти к тренировке без ИИ':'Включить Gemini'
 }
@@ -214,21 +216,30 @@ async function sendChat(){
  const messages=historyForAI(),body={role:roles[role][1],scenario:roles[role][0]+' · Gandonio · English',terms:roles[role][6],messages};
  const request=online==='native'?nativeReply(messages):ai(body);
  const timeout=new Promise((_,reject)=>{clock=setTimeout(()=>reject(Error('timedOut')),online==='device'?25000:16000)});
- answer=cleanReply(await Promise.race([request,timeout]))
+ answer=cleanReply(await Promise.race([request,timeout]));if(id===sessionID&&page===4&&online===true)$('#aistate').textContent='До 30 запросов в сутки · Gemini'
  }else answer=recruiterReply(fix||s)
  }catch(e){
  if(id!==sessionID||page!==4)return;
  source='Без ИИ';answer=recruiterReply(fix||s);
  $('#aistate').textContent=(e.message==='timedOut'?'ИИ не успел ответить.':errorAI(e))+' Сейчас отвечает тренажёр.';
  if(online==='device'&&e.message==='timedOut'){online=false;dropEdge()}
- online=false;chatMode()
+ if(online!==true||['daily','login','key','denied','restricted','missing_key'].includes(e.message))online=false;chatMode()
  }finally{clearTimeout(clock);if(id===sessionID&&page===4){busy=false;$('#send').disabled=false;$('#send').innerText='Отправить';liveState('')}}
  if(id!==sessionID||page!==4)return;
  turn++;historyChat.push({role:'assistant',content:answer,source});messages();if(turn===1){db.dialogs++;save()}
  if(!box.value.trim())repeatLine()
 }
 document.addEventListener('keydown',e=>{if(page===4&&e.target.id==='speech'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendChat()}});
-function chat(keep=false){if(keep!==true)keep=false;hands=false;stop();sessionID++;busy=false;if(!keep){turn=0;historyChat=[{role:"assistant",content:roles[role][2]}]}V(`<div class="split"><div class="panel center bot stack"><canvas width="720" height="560" aria-label="Гандонио, трёхмерный робот"></canvas><h2>Гандонио · ${roles[role][1]}</h2><p id="modeChat"></p><select aria-label="Сценарий" onchange="role=+this.value;chat()">${opts(roles.map(x=>x[0]))}</select><div>${B(online?'Отключить ИИ':'Включить Gemini','toggleAI(this)','plain','id="aiToggle"')}<p id="aistate" style="font-size:14px" role="status">${online?(online==='device'?localMode:online==='native'?'Локальный диалог':'До 30 запросов в сутки · Gemini'):'Проверяю подключение…'}</p></div>${localBox()}</div><div class="panel stack"><h3>${roles[role][0]}</h3><div class="chat"></div><div id="reply"><div class="actions">${B(I(14)+' Голосовой диалог','handsFree()','','id="live"')}<small id="livestate" role="status"></small></div><textarea id="speech" placeholder="Ответь или задай вопрос на английском"></textarea><div class="actions">${micB('dictate()')}${B('Отправить '+I(8),'sendChat()','primary','id="send"')}</div></div><div class="between">${B(I(11)+' Повторить','repeatLine()','plain')}${B('Заново','chat()','plain')}</div><div id="terms"></div></div></div><p style="margin-top:15px">Распознавание речи может использовать сервис браузера. В облачном режиме до 12 реплик отправляются в Google Gemini. Используй вымышленные данные.</p>`);$('.bot select').value=role;messages();robot();chatMode();if(!online){aiStatus();autoNative()}}
+function voiceChoices(){
+ const el=$('#chatVoice');if(!el)return;
+ const voices=window.speechSynthesis?.getVoices().filter(v=>/^en/i.test(v.lang))||[];
+ const options=[['auto','Авто · '+(voices.length?'английский голос':online===true?'серверная озвучка':'системный голос')],...(online===true?[['server','Английский · сервер']]:[]),['system','Голос устройства'],...voices.map(v=>[v.voiceURI,v.name+' · '+v.lang]),['off','Без озвучки']];
+ el.innerHTML=options.map(([id,label])=>'<option value="'+esc(id)+'">'+esc(label)+'</option>').join('');
+ const chosen=localStorage.getItem('fhVoice');el.value=options.some(o=>o[0]===chosen)?chosen:'auto'
+}
+window.speechSynthesis?.addEventListener('voiceschanged',voiceChoices);
+function setChatVoice(value){localStorage.setItem('fhVoice',value);if(value==='off'&&hands)handsFree();stopSpeech();if(value!=='off')repeatLine()}
+function chat(keep=false){if(keep!==true)keep=false;hands=false;stop();sessionID++;busy=false;if(!keep){turn=0;historyChat=[{role:"assistant",content:roles[role][2]}]}V(`<div class="split"><div class="panel center bot stack"><canvas width="720" height="560" aria-label="Гандонио, трёхмерный робот"></canvas><h2>Гандонио · ${roles[role][1]}</h2><p id="modeChat"></p><select aria-label="Сценарий" onchange="role=+this.value;chat()">${opts(roles.map(x=>x[0]))}</select><select id="chatVoice" style="min-width:0;width:100%" aria-label="Голос Гандонио" onchange="setChatVoice(this.value)"></select><div>${B(online?'Отключить ИИ':'Включить Gemini','toggleAI(this)','plain','id="aiToggle"')}<p id="aistate" style="font-size:14px" role="status">${online?(online==='device'?localMode:online==='native'?'Локальный диалог':'До 30 запросов в сутки · Gemini'):'Проверяю подключение…'}</p></div>${localBox()}</div><div class="panel stack"><h3>${roles[role][0]}</h3><div class="chat"></div><div id="reply"><div class="actions">${B(I(14)+' Голосовой диалог','handsFree()','','id="live"')}<small id="livestate" role="status"></small></div><textarea id="speech" placeholder="Ответь или задай вопрос на английском"></textarea><div class="actions">${micB('dictate()')}${B('Отправить '+I(8),'sendChat()','primary','id="send"')}</div></div><div class="between">${B(I(11)+' Повторить','repeatLine()','plain')}${B('Заново','chat()','plain')}</div><div id="terms"></div></div></div><p style="margin-top:15px">Распознавание речи может использовать сервис браузера. В облачном режиме до 12 реплик отправляются в Google Gemini. Используй вымышленные данные.</p>`);$('.bot select').value=role;messages();robot();chatMode();if(!online){aiStatus();autoNative()}}
 const aiErrors={edgeBusy:'Модель занята. Подожди завершения ответа.',generation:'Модель не смогла ответить. Попробуй более короткую реплику.',stopped:'Локальный запрос остановлен.',download:'Не удалось запустить локальную модель.',login:'Войди через Google, чтобы использовать ИИ.',restricted:'ИИ доступен администратору и пользователям из его списка.',missing_key:'ИИ пока не активирован. Администратору нужно добавить ключ GEMINI_API_KEY в Supabase.',daily:'Лимит 30 запросов в сутки исчерпан. Продолжи по сценарию.',billing:'Проверь лимиты Gemini API в AI Studio.',rate:admin?'Gemini вернул 429: исчерпан бесплатный лимит запросов. Подожди минуту или до завтра.':'ИИ временно перегружен. Попробуй через минуту.',key:'Gemini отклонил ключ. Проверь секрет GEMINI_API_KEY.',denied:'У ключа нет доступа к модели Gemini. Проверь ключ в AI Studio.',long:'Сократи сообщение или начни новый диалог.',provider:'Модель не ответила. Проверь доступность модели.',unavailable:'Не удалось связаться с сервером ИИ. Сценарии остаются доступны.'}
 async function tutor(body){
  if(!client)throw Error('unavailable')
@@ -240,7 +251,7 @@ function errorAI(e){return aiErrors[e.message]||aiErrors.unavailable}
 async function aiStatus(){
  const el=$('#aistate');if(!el)return
  try{if(!client){el.innerText='Войди через Google для доступа к ИИ.';return}
- const {code}=await tutor({status:true});if(online)return;el.innerText=aiErrors[code]||(user?'Проверь доступ кнопкой «Включить Gemini».':'Для ИИ войди через Google.')}
+ const {code}=await tutor({status:true});if(online)return;el.innerText=aiErrors[code]||(user?'Для свободного разговора нажми «Включить Gemini».':'Для ИИ войди через Google.')}
  catch(e){el.innerText=errorAI(e)}
 }
 async function toggleAI(b){
@@ -252,7 +263,7 @@ async function toggleAI(b){
 }
 function liveState(t){const el=$('#livestate');if(el)el.innerHTML=t?' '+t:''}
 function handsFree(){
- if(!hands&&!(window.SpeechRecognition||window.webkitSpeechRecognition))return toast('Этот браузер не распознаёт речь. Открой сайт в Chrome или Edge.')
+ if(!hands&&$('#chatVoice')?.value==='off')return toast('Выбери голос для диалога');if(!hands&&!(window.SpeechRecognition||window.webkitSpeechRecognition))return toast('Этот браузер не распознаёт речь. Открой сайт в Chrome или Edge.')
  hands=!hands;voiceRun++;stopSpeech()
  $('#live').innerHTML=hands?'■ Остановить диалог':I(14)+' Голосовой диалог'
  if(hands&&!busy)repeatLine();else if(!hands)liveState('')
@@ -260,7 +271,7 @@ function handsFree(){
 function repeatLine(){
  if(busy)return;let id=sessionID,run=++voiceRun;stopSpeech()
  if(hands)liveState('🔊 Гандонио говорит…')
- const line=historyChat.filter(x=>x.role==='assistant').at(-1).content;const done=()=>{if(run===voiceRun&&hands&&id===sessionID&&!busy&&!$('#speech')?.value.trim())listen(id,0,run)};if(window.speechSynthesis)browserSay(line,hands?done:null);else if(online!=='device'&&online!=='native')speak(line,hands?done:null);else if(hands){handsFree();toast('Нет голосового синтеза. Продолжи текстом.')}
+ const line=historyChat.filter(x=>x.role==='assistant').at(-1).content;const done=()=>{if(run===voiceRun&&hands&&id===sessionID&&!busy&&!$('#speech')?.value.trim())listen(id,0,run)};const voice=$('#chatVoice')?.value||'auto';if(voice==='off')return;const en=pickVoice();if(online===true&&(voice==='server'||(voice==='auto'&&!en)))speak(line,hands?done:null);else if(window.speechSynthesis)browserSay(line,hands?done:null,voice);else if(hands){handsFree();toast('Нет голосового синтеза. Продолжи текстом.')}
 }
 function listen(id,tries,run=voiceRun){
  if(run!==voiceRun||busy||!hands||id!==sessionID||page!==4||!$('#speech'))return
