@@ -58,7 +58,7 @@ function route(i){version++;stop();page=i;$('aside').classList.remove('show');na
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('aside')&&$('aside').classList.contains('show')){$('aside').classList.remove('show');e.preventDefault()}});
 function topics(n){return T.slice(0,n).map((t,i)=>B('<span class="num">'+String(i+1).padStart(2,'0')+'</span><div>'+t[0]+'<small>'+(db.oral[i]?'Пройдено · ':'')+t[1]+'</small></div>'+I(10),'openTopic('+i+')','item')).join('')}
 function home(){V(`<section class="hero">${illustration}<div><div class="label">${I(2)} Учить по темам</div><h2>${CLASS[nextLesson()].title}</h2><p>10 слов · 5 этапов · Тема ${nextLesson()+1} из 11</p>${B((lessonOf(nextLesson())?.stage<5?'Продолжить':'Учить')+I(8),'quick()','primary')}</div></section>
-<div class="between section"><h2>Практика</h2>${go('Все упражнения '+I(10),2,'plain')}</div><div class="grid">${[2,3,4].map((x,i)=>go(`<div class="between"><span class="icon">${I([1,3,14][i])}</span>${I(9)}</div><h3>${['Слова и фразы','Устная часть','Диалог с ИИ'][i]}</h3><p>${['11 тем · от карточек до письма','10 тем и 30 вопросов','Ролевые беседы с Алексом'][i]}</p>`,x,'tile').replace('class="tile"', 'class="tile" style="--c:var(--'+['green','purple','blue'][i]+')"')).join('')}</div>
+<div class="between section"><h2>Практика</h2>${go('Все упражнения '+I(10),2,'plain')}</div><div class="grid">${[2,3,4].map((x,i)=>go(`<div class="between"><span class="icon">${I([1,3,14][i])}</span>${I(9)}</div><h3>${['Слова и фразы','Устная часть','Диалог с ИИ'][i]}</h3><p>${['11 тем · от карточек до письма','10 тем и 30 вопросов','Собеседование на английском'][i]}</p>`,x,'tile').replace('class="tile"', 'class="tile" style="--c:var(--'+['green','purple','blue'][i]+')"')).join('')}</div>
 <div class="bottom"><section class="panel"><div class="between" style="margin-bottom:14px"><h2>Темы к зачёту</h2>${go('Все темы '+I(10),3,'plain')}</div>${topics(3)}</section><section class="panel"><div class="between"><h2>Цель на день</h2>${B('Изменить','goal()','plain')}</div><div class="ring" style="--v:${Math.min(100,today()/db.goal*100)}%"><div><b>${today()}<span class="mut" style="font-size:17px"> / ${db.goal}</span></b><small>верных ответов</small></div></div><p class="center">${today()>=db.goal?'Цель достигнута!':'Осталось до цели · '+(db.goal-today())}</p></section></div>`)}
 function goal(){popup('<h2>Верных ответов за день</h2><input id="goal" type="number" min="1" max="200" value="'+db.goal+'">'+B('Сохранить','setGoal()','primary'))}
 function setGoal(){let n=+$('#goal').value;if(n>=1&&n<=200&&Number.isInteger(n)){db.goal=n;save();$('dialog').close();route(page)}else $('#goal').focus()}
@@ -121,13 +121,114 @@ function written(){V('<div class="panel stack"><h2>Соотнеси слова �
 function markExam(btn){let fields=key.map((_,i)=>$('#e'+i)),empty=fields.find(x=>!x.value);if(empty){empty.focus();return toast('Ответь на все вопросы')}let points=0;fields.forEach((x,i)=>{let ok=+x.value===key[i];points+=+ok;x.disabled=true;$('#f'+i).innerHTML='<div class="'+(ok?'ok':'bad')+'">'+(ok?'Верно':'Ответ · '+x.options[key[i]+1].text)+' — '+why[i]+'</div>'});btn.disabled=true;db.tests.push({date:day(),points});db.tests=db.tests.slice(-200);save();$('#result').innerHTML='<h2>Письменная часть · '+points+' / 10</h2>'+(examining?'<p>Твой монолог</p><div>'+esc(answers[0])+'</div>':'')+go('Ещё раз',5,'plain');$('#result').scrollIntoView()}
 
 const roles=[
-['Собеседование','Рекрутер','Tell me about your experience and the position you are applying for.','What makes you a qualified candidate?','What salary and schedule would you prefer?','When could you start, and what would you like to ask me?','applicant,internship,experience,salary,schedule'],
+['Собеседование','Рекрутер','Hi, I’m Gandonio. What kind of role are you looking for today?','What makes you a qualified candidate?','What salary and schedule would you prefer?','When could you start, and what would you like to ask me?','applicant,internship,experience,salary,schedule'],
 ['Обсуждение оффера','HR-менеджер','We can offer a base salary and a sales commission. What matters most to you?','Which benefits would make this offer more attractive?','Would you prefer a higher salary or a flexible schedule? Why?','What would you like us to put in the contract?','salary,commission,benefits,schedule,contract'],
 ['Жалоба сотрудника','Сотрудник','My colleague earns more for the same job. How can I file a grievance?','What records do you need from me?','How will you compare our performance fairly?','When can I expect your decision?','grievance,records,performance,decision,discrimination'],
 ['Реорганизация','Директор','We need to reduce costs. How would you change our compensation program?','What alternatives to layoffs can you suggest?','How would you explain a redundancy to an employee?','What should our severance package include?','costs,compensation,redundancy,severance,pay'],
 ['Инклюзия','Консультант','What is the biggest inclusion challenge in your workplace?','How could we reduce bias during interviews?','How would you support a new employee?','How will you measure the results?','workplace,inclusion,interviewer,support,employee']];
 let hands=false,role=0,historyChat=[],turn=0,online=false,busy=false;
-function chat(){hands=false;stop();sessionID++;turn=0;busy=false;historyChat=[{role:'assistant',content:roles[role][2]}];V(`<div class="split"><div class="panel center bot stack"><canvas width="720" height="560" aria-label="Алекс, трёхмерный робот"></canvas><h2>Алекс · ${roles[role][1]}</h2><p>${online?'ИИ-диалог':'Сценарная тренировка · 4 реплики'}</p><select aria-label="Сценарий" onchange="role=+this.value;chat()">${opts(roles.map(x=>x[0]))}</select><div>${B(online?'Перейти к сценарию':'Включить Gemini','toggleAI(this)','plain')}<p id="aistate" style="font-size:14px" role="status">${online?(online==='device'?localMode:'До 30 запросов в сутки · Gemini'):'Проверяю подключение…'}</p></div>${localBox()}</div><div class="panel stack"><h3>${roles[role][0]}</h3><div class="chat"></div><div id="reply"><div class="actions">${B(I(14)+' Голосовой диалог','handsFree()','','id="live"')}<small id="livestate" role="status"></small></div><textarea id="speech" placeholder="Напиши или произнеси ответ на английском"></textarea><div class="actions">${micB('dictate()')}${B('Отправить '+I(8),'sendChat()','primary','id="send"')}</div></div><div class="between">${B(I(11)+' Повторить','repeatLine()','plain')}${B('Заново','chat()','plain')}</div><div id="terms"></div></div></div><p style="margin-top:15px">Распознавание речи может использовать сервис браузера. В облачном режиме до 12 последних реплик отправляются в Google Gemini. Используй вымышленные данные.</p>`);$('.bot select').value=role;messages();robot();if(!online)aiStatus()}
+const tutorName='Gandonio';
+const cast=['recruiter interviewing a candidate for an HR position','manager negotiating a job offer','employee discussing unequal pay','director planning reorganization','consultant discussing inclusion'];
+function fixEnglish(s){
+ const rules=[
+ [/\bi am agree\b/i,'I agree'],[/\bi (?:am|have) (\d{1,2}) years(?: old)?(?=[.!?,]|$)/i,'I am $1 years old'],
+ [/\bi (?:am|is) work\b(?!ing)/i,'I work'],[/\bi (?:has|haves)\b/i,'I have'],[/\bi (?:doesn't|does not)\b/i,"I don't"],
+ [/\bi (?:am|was) (a )?hr (manager|assistant|specialist|intern|consultant|recruiter)\b/i,m=>m.replace(/ (?:a )?hr /i,' an HR ')],
+ [/\bi (want|need|would like) (work|learn|join|become|start|apply|improve|develop|help|discuss|get|know|ask)\b/i,'I $1 to $2'],
+ [/\bi (can|could|must|should) to (\w+)/i,'I $1 $2'],[/\bi (?:don't|do not) have (?:an |a )?experience\b/i,"I don't have any experience"],
+ [/\b(\d+|two|three|four|five|six|seven|eight|nine|ten) years? (?:of )?(?:work )?experience\b/i,m=>m.replace(/^(\S+) years? (?:of )?/i,(_,n)=>n+(n==='1'?' year of ':' years of '))],
+ [/\b(one|1) years\b/i,'$1 year'],[/\b(two|three|four|five|[2-9]|1\d) year\b(?![- ]old)/i,'$1 years'],
+ [/\bi work\b(?=.{0,55}\b(?:last (?:year|summer|month)|yesterday)\b)/i,'I worked'],
+ [/\bresponsible (?:of|to manage)\b/i,m=>/manage/i.test(m)?'responsible for managing':'responsible for'],
+ [/\binterested (?:on|about|at)\b/i,'interested in'],[/\bapply (?:on|to) (?:the |a )?(?:position|job|role)\b/i,m=>m.replace(/ (on|to) /i,' for ')],
+ [/\bdiscuss about\b/i,'discuss'],[/\bmore better\b/i,'better'],[/\bpeoples\b/i,'people'],[/\badvices\b/i,'advice'],[/\bhow much (?:you pay|do you pays)\b/i,'How much do you pay']
+ ];
+ if(s.length>400)return '';
+ for(const [re,repl] of rules){let v=s.replace(re,repl);if(v.toLowerCase()!==s.toLowerCase())return v.replace(/\bi\b/g,'I').replace(/^./,c=>c.toUpperCase())}
+ return ''
+}
+function historyForAI(){
+ const tail=historyChat.slice(-12).map(m=>({role:m.role,content:(m.fix||m.content).slice(0,320)}));
+ if(historyChat.length>12)tail.splice(0,2,{role:'assistant',content:historyChat[0].content},{role:'user',content:historyChat[1].content.slice(0,320)});
+ return tail
+}
+function recruiterReply(s){
+ const t=s.toLowerCase(),previous=historyChat.at(-2)?.content||'',past=historyChat.filter(m=>m.role==='user').map(m=>m.content).join(' ');
+ const skill=past.match(/\b(excel|python|power bi|sql|linkedin|recruitment|onboarding|payroll|data analysis|communication|teamwork|screening)\b/i)?.[0];
+ const job=past.match(/\b(?:an? |the )?((?:hr |human resources )?(?:assistant|intern|manager|specialist|recruiter|analyst|coordinator))\b/i)?.[1];
+ const duration=past.match(/\b(?:\d+|one|two|three|four|five|six) (?:years?|months?)\b/i)?.[0];
+ const used=q=>historyChat.some(m=>m.role==='assistant'&&m.content.endsWith(q));
+ const ask=(intro,...qs)=>{let q=qs.find(q=>!used(q));if(!q){const pool=[...qs,...roles[role].slice(3,6),'What would you do differently next time?','Could you walk me through a specific example?','How would you measure success?','What would you ask your manager before making that decision?'];q=pool.filter(x=>!previous.endsWith(x))[turn%pool.filter(x=>!previous.endsWith(x)).length]}return intro+' '+q};
+ if(/repeat|say that again|didn.t hear/.test(t))return 'Of course. '+previous.split(/(?<=[.!?]) /).at(-1);
+ if(/slower|simpler|don.t understand|rephrase/.test(t))return 'Of course. '+(/salary|pay/.test(previous)?'How much would you like to earn?':/experience|example|role/.test(previous)?'What did you do at work or at university?':'Can you give me one example?');
+ if(/^(hi|hello|hey|good (morning|evening|afternoon))\b[^?]{0,20}$/i.test(s))return role===0?'Nice to meet you! What brings you to HR?':roles[role][2];
+ if(/your name|who are you/.test(t))return 'I’m '+tutorName+', your '+cast[role].split(' ')[0]+'. '+previous.split(/(?<=[.!?]) /).at(-1);
+ if(/^(bye|goodbye|thank you,? goodbye|that.s all)\b/.test(t))return 'It was a pleasure speaking with you. Good luck with your next interview!';
+ if(role!==0)return ask(/pay|salary|money/.test(t)?'Let’s explore the financial side.':'Let’s put that into practice.',...roles[role].slice(3,6),'How could we put your idea into practice?','Who should be involved in that decision?');
+ if(/remember|what (?:did i|have i)|how (?:many|long).*(?:i work|my experience)/.test(t))return [job&&'You mentioned a position as '+(/^[aeiouh]/i.test(job)?'an ':'a ')+job+'.',duration&&'You mentioned '+duration+'.',skill&&'We talked about '+skill+'.'].filter(Boolean).join(' ')||'We haven’t covered that yet. Could you tell me a bit more?';
+ if(/salary|pay\b|compensation|earn\b|wage|how much/.test(t)&&/\?|what|how much|tell me/.test(t))return 'For this practice interview, the range is £28,000 to £32,000 a year, plus a performance bonus. How does that compare with your expectations?';
+ if(/remote|hybrid|from home|schedule|hours/.test(t))return ask('Our team works from home twice a week, with core hours from ten to four.','Would that schedule work for you?','How do you keep colleagues informed when working remotely?');
+ if(/benefits|holiday|vacation/.test(t))return 'We offer paid leave, a training budget and flexible hours. Which benefit matters most to you?';
+ if(/duties|responsibilities|what (?:will|would|do) i do|about (?:the|this) (?:job|role|position)|typical day/.test(t))return 'You’d screen applications, schedule interviews and help new employees settle in. Which of those tasks interests you most?';
+ if(/your company|about the company|what does .*company/.test(t))return 'We’re a small recruitment agency that helps growing companies hire their first teams. What would you like to know about our hiring process?';
+ if(/next steps|hear (?:from|back)|hiring process/.test(t))return 'The next step is a short interview with our HR manager next week. Which day works best for you?';
+ if(/no (?:work )?experience|never worked|don.t have (?:any )?(?:work )?experience|student|university/.test(t))return ask('University projects count too.','Can you tell me about a time you worked with a team?','What was your own contribution to the project?','How did the team handle disagreements?');
+ if(/salary|pay\b|\d{3,}|per month/.test(t))return ask('Let’s look at the whole compensation package.','Would you trade some of the base salary for flexible hours?','Which benefits would you prioritise?');
+ if(/conflict|disagree|difficult|problem/.test(t))return ask('That sounds challenging.','How did you handle the situation?','How did the other person respond?');
+ if(skill&&t.includes(skill.toLowerCase()))return ask('We use '+skill+' in our day-to-day work.','Could you give me an example of how you used '+skill+'?','How did you know your approach worked?','What would you improve next time?');
+ if(/internship|worked|experience|years|months/.test(t))return ask('I’d like to hear more about your '+(/internship/.test(t)?'internship':'experience')+'.','What was your main responsibility?','Which task taught you the most?','What feedback did your supervisor give you?');
+ if(/apply|applying|position|job|hr|recruiter/.test(t))return ask('Let’s talk about '+(job?'the '+job+' position':'your interest in HR')+'.','What drew you to this role?','What skills would you bring to our team?');
+ if(/\?/.test(t))return 'Could you narrow that down a little? I can explain the role, the schedule, the salary or the hiring process.';
+ return ask(/^(yes|sure|absolutely)\b/.test(t)?'Great, let’s build on that.':/^(no|not)\b/.test(t)?'That’s fine. We can look at another option.':'Let’s go a little deeper.',skill?'How would you use '+skill+' in this role?':'Could you give me a concrete example?','What was the result?','What did you learn from that?','How would that help you in '+(job?'the '+job+' role':'our HR team')+'?','What would you like to ask me about the position?')
+}
+let voiceRun=0;
+function chatMode(){
+ const label=$('#modeChat');if(label)label.textContent=online==='device'?localMode:online==='native'?'ИИ браузера · English':online?'Gemini · English':'Тренировка без ИИ · без ограничения реплик';
+ const b=$('#aiToggle');if(b)b.textContent=online?'Перейти к тренировке без ИИ':'Включить Gemini'
+}
+async function autoNative(){
+ const id=sessionID;
+ if(online||sessionStorage.getItem('fhManual'))return;
+ if(localMode&& !workingLocal){online='device';chatMode();$('#aistate').textContent='Локальный диалог';return}if(!window.LanguageModel)return;
+ try{if(await LanguageModel.availability()==='available'&&id===sessionID&&page===4&&!online&&!busy){online='native';chatMode();$('#aistate').textContent='Готов к беседе на английском'}}catch{}
+}
+function persona(){
+ return 'You are '+tutorName+', a '+cast[role]+'. English only. Stay in character. Address the latest message directly, especially questions, before asking one specific follow-up linked to what the learner just said. Remember earlier details. Do not repeat questions or end the meeting unless asked. Use plausible fictional details for this role-play. Never speak for the learner. Use natural B1 English, 1-2 short sentences, under 40 words. Model correct grammar naturally; no lectures, lists or labels.'
+}
+async function nativeReply(messages){
+ const session=await LanguageModel.create({initialPrompts:[{role:'system',content:persona()}]});
+ try{return await session.prompt([{role:'user',content:'Start our HR role-play.'},...messages])}finally{session.destroy()}
+}
+function cleanReply(raw){
+ let a=String(raw||'').replace(/\bAlex\b/gi,tutorName).replace(/^(?:assistant|recruiter|gandonio|interviewer)\s*:\s*/i,'').split(/\n\s*(?:user|candidate|student|human)\s*:/i)[0].replace(/\*+/g,'').trim();
+ if(!a||!/[A-Za-z]{3}/.test(a)||/[а-яё]{3}/i.test(a)||historyChat.some(m=>norm(m.content)===norm(a)))throw Error('generation');
+ return a
+}
+async function sendChat(){
+ const box=$('#speech'),s=box.value.trim(),id=sessionID;if(!s||busy)return;
+ voiceRun++;stopSpeech();busy=true;$('#send').disabled=true;$('#send').innerText='…';box.value='';
+ const fix=fixEnglish(s);historyChat.push({role:'user',content:s,fix});messages();
+ liveState('Готовлю ответ…');let answer,source='',clock;
+ try{
+ if(online){
+ const messages=historyForAI(),body={role:roles[role][1],scenario:roles[role][0]+' · Gandonio · English',terms:roles[role][6],messages};
+ const request=online==='native'?nativeReply(messages):ai(body);
+ const timeout=new Promise((_,reject)=>{clock=setTimeout(()=>reject(Error('timedOut')),online==='device'?25000:16000)});
+ answer=cleanReply(await Promise.race([request,timeout]))
+ }else answer=recruiterReply(fix||s)
+ }catch(e){
+ if(id!==sessionID||page!==4)return;
+ source='Без ИИ';answer=recruiterReply(fix||s);
+ $('#aistate').textContent=(e.message==='timedOut'?'ИИ не успел ответить.':errorAI(e))+' Сейчас отвечает тренажёр.';
+ if(online==='device'&&e.message==='timedOut'){online=false;dropEdge()}
+ online=false;chatMode()
+ }finally{clearTimeout(clock);if(id===sessionID&&page===4){busy=false;$('#send').disabled=false;$('#send').innerText='Отправить';liveState('')}}
+ if(id!==sessionID||page!==4)return;
+ turn++;historyChat.push({role:'assistant',content:answer,source});messages();if(turn===1){db.dialogs++;save()}
+ if(!box.value.trim())repeatLine()
+}
+document.addEventListener('keydown',e=>{if(page===4&&e.target.id==='speech'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendChat()}});
+function chat(keep=false){if(keep!==true)keep=false;hands=false;stop();sessionID++;busy=false;if(!keep){turn=0;historyChat=[{role:"assistant",content:roles[role][2]}]}V(`<div class="split"><div class="panel center bot stack"><canvas width="720" height="560" aria-label="Гандонио, трёхмерный робот"></canvas><h2>Гандонио · ${roles[role][1]}</h2><p id="modeChat"></p><select aria-label="Сценарий" onchange="role=+this.value;chat()">${opts(roles.map(x=>x[0]))}</select><div>${B(online?'Отключить ИИ':'Включить Gemini','toggleAI(this)','plain','id="aiToggle"')}<p id="aistate" style="font-size:14px" role="status">${online?(online==='device'?localMode:online==='native'?'Локальный диалог':'До 30 запросов в сутки · Gemini'):'Проверяю подключение…'}</p></div>${localBox()}</div><div class="panel stack"><h3>${roles[role][0]}</h3><div class="chat"></div><div id="reply"><div class="actions">${B(I(14)+' Голосовой диалог','handsFree()','','id="live"')}<small id="livestate" role="status"></small></div><textarea id="speech" placeholder="Ответь или задай вопрос на английском"></textarea><div class="actions">${micB('dictate()')}${B('Отправить '+I(8),'sendChat()','primary','id="send"')}</div></div><div class="between">${B(I(11)+' Повторить','repeatLine()','plain')}${B('Заново','chat()','plain')}</div><div id="terms"></div></div></div><p style="margin-top:15px">Распознавание речи может использовать сервис браузера. В облачном режиме до 12 реплик отправляются в Google Gemini. Используй вымышленные данные.</p>`);$('.bot select').value=role;messages();robot();chatMode();if(!online){aiStatus();autoNative()}}
 const aiErrors={edgeBusy:'Модель занята. Подожди завершения ответа.',generation:'Модель не смогла ответить. Попробуй более короткую реплику.',stopped:'Локальный запрос остановлен.',download:'Не удалось запустить локальную модель.',login:'Войди через Google, чтобы использовать ИИ.',restricted:'ИИ доступен администратору и пользователям из его списка.',missing_key:'ИИ пока не активирован. Администратору нужно добавить ключ GEMINI_API_KEY в Supabase.',daily:'Лимит 30 запросов в сутки исчерпан. Продолжи по сценарию.',billing:'Проверь лимиты Gemini API в AI Studio.',rate:admin?'Gemini вернул 429: исчерпан бесплатный лимит запросов. Подожди минуту или до завтра.':'ИИ временно перегружен. Попробуй через минуту.',key:'Gemini отклонил ключ. Проверь секрет GEMINI_API_KEY.',denied:'У ключа нет доступа к модели Gemini. Проверь ключ в AI Studio.',long:'Сократи сообщение или начни новый диалог.',provider:'Модель не ответила. Проверь доступность модели.',unavailable:'Не удалось связаться с сервером ИИ. Сценарии остаются доступны.'}
 async function tutor(body){
  if(!client)throw Error('unavailable')
@@ -139,50 +240,50 @@ function errorAI(e){return aiErrors[e.message]||aiErrors.unavailable}
 async function aiStatus(){
  const el=$('#aistate');if(!el)return
  try{if(!client){el.innerText='Войди через Google для доступа к ИИ.';return}
- const {code}=await tutor({status:true});el.innerText=aiErrors[code]||(user?'Проверь доступ кнопкой «Включить Gemini».':'Для ИИ войди через Google.')}
+ const {code}=await tutor({status:true});if(online)return;el.innerText=aiErrors[code]||(user?'Проверь доступ кнопкой «Включить Gemini».':'Для ИИ войди через Google.')}
  catch(e){el.innerText=errorAI(e)}
 }
 async function toggleAI(b){
- if(online){online=false;chat();return}
+ if(busy)return toast('Дождись ответа');sessionStorage.setItem('fhManual','1');if(online){online=false;chat(true);return}
  if(!user)return login()
  b.disabled=true;const el=$('#aistate');el.innerText='Проверяю доступ…'
- try{const data=await tutor({check:true});if(!b.isConnected)return;if(data.code!=='ready')throw Error(data.code);online=true;chat()}
+ try{const data=await tutor({check:true});if(!b.isConnected||busy)return;if(data.code!=='ready')throw Error(data.code);online=true;chat(true)}
  catch(e){el.innerText=errorAI(e)}finally{b.disabled=false}
 }
 function liveState(t){const el=$('#livestate');if(el)el.innerHTML=t?' '+t:''}
 function handsFree(){
  if(!hands&&!(window.SpeechRecognition||window.webkitSpeechRecognition))return toast('Этот браузер не распознаёт речь. Открой сайт в Chrome или Edge.')
- hands=!hands;stopSpeech()
+ hands=!hands;voiceRun++;stopSpeech()
  $('#live').innerHTML=hands?'■ Остановить диалог':I(14)+' Голосовой диалог'
- if(hands)repeatLine();else liveState('')
+ if(hands&&!busy)repeatLine();else if(!hands)liveState('')
 }
 function repeatLine(){
- let id=sessionID
- if(hands)liveState('🔊 Алекс говорит…')
- ;(online==='device'?browserSay:speak)(historyChat.filter(x=>x.role==='assistant').at(-1).content,hands?()=>listen(id,0):null)
+ if(busy)return;let id=sessionID,run=++voiceRun;stopSpeech()
+ if(hands)liveState('🔊 Гандонио говорит…')
+ const line=historyChat.filter(x=>x.role==='assistant').at(-1).content;const done=()=>{if(run===voiceRun&&hands&&id===sessionID&&!busy&&!$('#speech')?.value.trim())listen(id,0,run)};if(window.speechSynthesis)browserSay(line,hands?done:null);else if(online!=='device'&&online!=='native')speak(line,hands?done:null);else if(hands){handsFree();toast('Нет голосового синтеза. Продолжи текстом.')}
 }
-function listen(id,tries){
- if(!hands||id!==sessionID||page!==4||!$('#speech'))return
+function listen(id,tries,run=voiceRun){
+ if(run!==voiceRun||busy||!hands||id!==sessionID||page!==4||!$('#speech'))return
  const R=window.SpeechRecognition||window.webkitSpeechRecognition
  if(recognizer){try{recognizer.abort()}catch{}recognizer=null}
  const r=recognizer=new R();r.lang='en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=1
  let err='';$('#speech').value='';liveState('🎙 <b class="green">Слушаю — говори по-английски</b>')
- r.onresult=e=>{let fin='',tmp='';for(const x of e.results){if(x.isFinal)fin+=x[0].transcript+' ';else tmp+=x[0].transcript+' '}const box=$('#speech');if(box)box.value=(fin+tmp).trim();liveState('🎙 <b class="green">Слышу тебя…</b>')}
- r.onerror=e=>{err=e.error
+ r.onresult=e=>{if(run!==voiceRun||id!==sessionID||recognizer!==r)return;let fin='',tmp='';for(const x of e.results){if(x.isFinal)fin+=x[0].transcript+' ';else tmp+=x[0].transcript+' '}const box=$('#speech');if(box)box.value=(fin+tmp).trim();liveState('🎙 <b class="green">Слышу тебя…</b>')}
+  r.onerror=e=>{if(run!==voiceRun||id!==sessionID||recognizer!==r)return;err=e.error
   if(err==='not-allowed'||err==='service-not-allowed'){toast('Разреши сайту доступ к микрофону (значок замка в адресной строке).');hands&&handsFree()}
   else if(err==='network'){toast('Распознавание речи не работает в этом браузере. Открой сайт в Chrome или Edge.');hands&&handsFree()}
   else if(err==='audio-capture'){toast('Микрофон не найден. Проверь, что он подключён.');hands&&handsFree()}}
- r.onend=()=>{if(recognizer===r)recognizer=null
+  r.onend=()=>{if(recognizer!==r||run!==voiceRun)return;recognizer=null
   if(!hands||id!==sessionID||page!==4)return
   const t=($('#speech')?.value||'').trim()
-  if(t){liveState('💭 Алекс думает…');sendChat();return}
-  if((!err||err==='no-speech'||err==='aborted')&&tries<6){liveState('🎙 Не расслышал. Слушаю ещё раз…');setTimeout(()=>listen(id,tries+1),250)}
+  if(t){sendChat();return}
+  if((!err||err==='no-speech'||err==='aborted')&&tries<6){liveState('🎙 Не расслышал. Слушаю ещё раз…');setTimeout(()=>listen(id,tries+1,run),250)}
   else if(hands){liveState('Нажми «Голосовой диалог», чтобы продолжить.');handsFree()}}
- try{r.start()}catch(e){setTimeout(()=>listen(id,tries+1),400)}
+ try{r.start()}catch(e){if(tries<3)setTimeout(()=>listen(id,tries+1,run),400);else if(hands){handsFree();toast('Не удалось включить микрофон')}}
 }
-function messages(){let c=$('.chat');c.innerHTML=historyChat.map(m=>'<div class="bubble '+(m.role==='user'?'mine':'')+'">'+esc(m.content)+'</div>').join('');c.scrollTop=c.scrollHeight;let words=norm(historyChat.filter(m=>m.role==='user').map(m=>m.content).join(' ')).split(' ');$('#terms').innerHTML='<small>Попробуй использовать</small><div>'+roles[role][6].split(',').map(k=>'<span class="pill '+(words.includes(k)?'ok':'')+'">'+(words.includes(k)?'✓ ':'')+k+'</span> ').join('')+'</div>'}
-async function sendChat(){let s=$('#speech').value.trim(),id=sessionID;if(!s||busy)return;stopSpeech();busy=true;$('#send').disabled=true;$('#send').innerText='…';historyChat.push({role:'user',content:s});messages();let answer;try{if(online){answer=await ai({role:roles[role][1],scenario:roles[role][0],terms:roles[role][6],messages:historyChat.slice(-12)});if(id!==sessionID||page!==4)return}else{let intro=/salary|pay|wage/i.test(s)?'Let’s keep compensation in mind. ':/experience|intern/i.test(s)?'Thanks for sharing your background. ':'Thank you. ';answer=turn===3?'Thank you for your time. That concludes our meeting.':intro+roles[role][turn+3]}}catch(e){if(id===sessionID&&page===4){historyChat.pop();messages();$('#aistate').innerText=errorAI(e);if(hands)handsFree();toast(errorAI(e))}return}finally{if(id===sessionID&&page===4){busy=false;$('#send').disabled=false;$('#send').innerText='Отправить'}}turn++;historyChat.push({role:'assistant',content:answer});$('#speech').value='';messages();repeatLine();if(turn===1){db.dialogs++;save()}if(!online&&turn===4)$('#reply').innerHTML='<p>Диалог завершён. Посмотри, какие слова удалось использовать.</p>'}
-function stopSpeech(){recognizer?.stop();stopVoice()}
+function messages(){let c=$('.chat');c.innerHTML=historyChat.map(m=>'<div class="bubble '+(m.role==='user'?'mine':'')+'">'+esc(m.content)+(m.fix?'<div style="border-top:1px solid #ffffff25;margin-top:8px;padding-top:8px;font-size:14px" class="green">Лучше сказать<br>'+esc(m.fix)+'</div>':'')+(m.source?'<br><small>'+esc(m.source)+'</small>':'')+'</div>').join('');c.scrollTop=c.scrollHeight;let words=norm(historyChat.filter(m=>m.role==='user').map(m=>m.content).join(' ')).split(' ');$('#terms').innerHTML='<small>Попробуй использовать</small><div>'+roles[role][6].split(',').map(k=>'<span class="pill '+(words.includes(k)?'ok':'')+'">'+(words.includes(k)?'✓ ':'')+k+'</span> ').join('')+'</div>'}
+
+function stopSpeech(){if(recognizer){const r=recognizer;recognizer=null;r.onresult=r.onerror=r.onend=null;try{r.abort()}catch{}const b=$('#mic');if(b)b.innerHTML=I(3)+' Говорить'}stopVoice()}
 function robot(){
 const ctx=$('canvas').getContext('2d');let mouse=0;ctx.canvas.onpointermove=e=>mouse=e.offsetX/ctx.canvas.clientWidth-.5;
 function frame(ms){let t=ms/1000,yaw=.24*Math.sin(t*.84)+mouse*.75,pitch=.08*Math.sin(t*1.35),bob=8*Math.sin(t*2),talk=(CUR_AUDIO&&!CUR_AUDIO.paused)||window.speechSynthesis?.speaking;
@@ -367,7 +468,7 @@ function dropEdge(){
  if(edgeModel){edgeModel.terminate();edgeModel=null}
  if(cancelEdge)cancelEdge()
  localMode=localChoice='';workingLocal=false;localMsg('Остановлено');
- if(online==='device'){online=false;if(page===4)chat()}
+ if(online==='device'){online=false;if(page===4&&!busy)chat(true)}
 }
 let cancelEdge;
 function runEdge(d){return new Promise((resolve,reject)=>{
@@ -375,7 +476,8 @@ function runEdge(d){return new Promise((resolve,reject)=>{
  const finish=(err,x)=>{clearTimeout(timer);workingLocal=false;cancelEdge=null;err?reject(Error(err)):resolve(x)};
  cancelEdge=()=>finish('stopped');
  const timer=setTimeout(()=>dropEdge(),d.load?900000:180000);
- edgeModel.onmessage=({data:x})=>{if(x.progress){localMsg(x.progress);return}finish(x.error,x.text||x.ready)};
+ const chatId=sessionID;let partial;
+ edgeModel.onmessage=({data:x})=>{if('delta' in x){if(d.live&&page===4&&chatId===sessionID&&busy){const c=$('.chat');if(!partial){partial=document.createElement('div');partial.className='bubble';c.append(partial)}partial.textContent+=x.delta;c.scrollTop=c.scrollHeight}return}if(x.progress){localMsg(x.progress);return}finish(x.error,x.text||x.ready)};
  edgeModel.onerror=()=>finish('download');
  edgeModel.postMessage(d)
 })}
@@ -386,16 +488,16 @@ async function loadEdge(n){
  if(localChoice!==mode||!localMode){
  if(!confirm('Загрузить '+label+' в браузер? Первый запуск потребует примерно '+(n===2?'1 ГБ':'370 МБ')+' трафика.'))return;
  dropEdge();if($('#edgeStatus'))$('#edgeStatus').closest('details').open=true;localMsg('Запускаю '+label+'…');
- try{edgeModel=new Worker('./local-tutor.js',{type:'module'});await runEdge({load:mode});localChoice=mode;localMode=label;localMsg('Готово · '+label)}
+ try{edgeModel=new Worker('./local-tutor.js?v=conversation2',{type:'module'});await runEdge({load:mode});localChoice=mode;localMode=label;localMsg('Готово · '+label)}
  catch(e){if(e.message==='stopped')return;dropEdge();return localMsg(e.message==='gpu'?'WebGPU недоступен. Выбери процессор.':'Модель не загрузилась. Проверь доступ к Hugging Face и свободную память.')}
  }
- if(page===4){online='device';chat()}else toast('Модель готова к локальному разбору')
+ if(page===4&&!busy){online='device';chat(true)}else toast('Модель готова к локальному разбору')
 }
 async function localTalk(body){
  if(!localMode)throw Error('edgeMissing')
- let review=!!body.question,system=review?'You are an English tutor. Give brief feedback on this HR exam answer in simple English. Point out one mistake if present, give a corrected sentence, then ask a follow-up question.':'You are Alex, a '+['recruiter interviewing a candidate','manager negotiating a job offer','worker discussing unequal pay','director planning reorganization','consultant discussing inclusion'][role]+'. Respond to the learner in two short sentences, ending with one relevant question. Speak English. Use terms such as '+body.terms+'.';
- const input=review?[{role:'user',content:'Question: '+body.question.slice(0,600)+' Answer: '+body.answer.slice(0,1600)}]:[{role:'user',content:'Let us role-play an HR meeting in English.'},...body.messages.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,450)}))];
- return runEdge({messages:[{role:'system',content:system},...input],tokens:review?160:85})
+ let review=!!body.question,system=review?'You are an English tutor. Give brief feedback on this HR exam answer in simple English. Point out one mistake if present, give a corrected sentence, then ask a follow-up question.':persona();
+ const input=review?[{role:'user',content:'Question: '+body.question.slice(0,600)+' Answer: '+body.answer.slice(0,1600)}]:[{role:'user',content:'Let us role-play an HR meeting in English.'},...(localChoice==='cpu'&&body.messages.length>8?[...body.messages.slice(0,2),...body.messages.slice(-6)]:body.messages).map(m=>({role:m.role,content:m.content.slice(0,localChoice==='cpu'?160:240)}))];
+ return runEdge({live:!review,messages:[{role:'system',content:system},...input],tokens:review?160:64})
 }
 async function localReview(b){let s=$('#speech').value.trim(),el=$('#aifeedback');if(!s)return toast('Добавь ответ');if(!localMode)return toast('Раскрой «Локальный ИИ» и выбери модель');b.disabled=true;el.innerText='Проверяю на устройстве…';try{el.innerText=await localTalk({question:questionText(),answer:s})}catch(e){el.innerText=errorAI(e)}finally{b.disabled=false}}
 
